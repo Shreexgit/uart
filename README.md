@@ -1,0 +1,24 @@
+UART RTL Verification & Synthesis (RTL-to-Netlist)A comprehensive verification and synthesis project for a Universal Asynchronous Receiver-Transmitter (UART) IP. This repository covers functional RTL verification using SystemVerilog/UVM and outlines the roadmap to logic synthesis, netlist generation, and gate-level simulation (GLS).Project Roadmap[x] RTL Design / Integration: Configurable UART TX, RX, Baud Rate Generator, and TX/RX FIFOs.[x] RTL Verification: Modular testbench, constrained-random testing, error injection, assertions, and coverage closure.[ ] Logic Synthesis: Technology mapping and constraint-driven synthesis (SDC).[ ] Netlist Generation: Generating gate-level netlist (.v) and synthesis reports (Area, Timing, Power).[ ] Gate-Level Simulation (GLS): Verifying the synthesized netlist against the existing testbench (Zero-delay & SDF back-annotated).UART Features VerifiedConfigurable Baud Rates: Standard and custom baud rate generation with oversampling.Frame Formats:Data width: 5, 6, 7, and 8 bitsParity: Even, Odd, and NoneStop bits: 1, 1.5, and 2 bitsBuffering: Configurable TX and RX FIFOs with full/empty/almost-full/almost-empty flags.Error Detection & Recovery:Parity mismatch detectionFraming error detectionBreak condition handlingFIFO overrun and underrun conditionsVerification ArchitectureThe verification environment is built using [SystemVerilog / UVM] and follows a modular, reusable architecture:Agent (Active/Passive): Contains the Sequencer, Driver, and Monitor to drive and sample serial/bus interfaces.Reference Model & Scoreboard: Predicts expected TX/RX transactions and flags data or status register mismatches automatically.SystemVerilog Assertions (SVA): Inline and bind-based protocol checkers for start/stop bit timing, baud-tick alignment, and FIFO pointer integrity.Coverage Collector: Tracks functional coverage across all baud/parity/frame-size cross-products alongside code coverage (Line, Branch, Toggle, FSM).Key Test ScenariosSanity & Basic Transfer: Standard 8N1 TX-to-RX loopback and full-duplex transfers.Constrained-Random Regressions: Randomized frame configurations, payload lengths, and inter-frame delays.Corner Cases:Back-to-back frame reception with zero idle cycles.Slight baud-rate drift/mismatch between TX and RX.Simultaneous FIFO read/write at empty and full boundaries.Error Injection: Intentionally corrupting parity bits, dropping stop bits, and triggering reset mid-transaction to verify clean recovery.Planned: RTL-to-Netlist FlowThe next phase of this project takes the verified RTL down to a gate-level netlist:Synthesis Setup: Define clock constraints, input/output delays, and load/drive specs in an .sdc file.Logic Synthesis: Synthesize the RTL using [e.g., Yosys / Synopsys Design Compiler / Cadence Genus] targeting [e.g., Sky130 / Nangate 45nm / Generic PDK].Netlist & Reports: Export the gate-level netlist (uart_netlist.v) along with timing (STA), area, and power reports.Post-Synthesis Verification (GLS): Re-run key regression tests on the generated netlist to ensure functional equivalence and clean reset/X-propagation behavior.Repository Structure.
+├── rtl/                # UART Verilog/SystemVerilog RTL source files
+├── tb/                 # Verification environment (agents, scoreboard, sequences, SVA)
+├── tests/              # Directed and constrained-random test cases
+├── sim/                # Simulation scripts, Makefiles, and waveform configs
+├── synth/              # (Planned) Synthesis scripts, SDC constraints, and PDK configs
+├── netlist/            # (Planned) Generated gate-level netlist and SDF files
+├── reports/            # Coverage reports and (planned) synthesis Area/Timing/Power reports
+└── docs/               # Architecture diagrams, waveforms, and verification plan
+Tools & EnvironmentHDL / HVL: Verilog, SystemVerilog, UVM (edit as applicable)Simulator: [e.g., QuestaSim / VCS / Xcelium / Verilator / Icarus Verilog]Synthesis Tool (Planned): [e.g., Yosys / Design Compiler / Genus / Vivado]Waveform Viewer: [e.g., GTKWave / Verdi / SimVision]How to Run1. RTL Simulation# Clone the repository
+git clone https://github.com/<your-username>/<repo-name>.git
+cd <repo-name>/sim
+
+# Run a single test
+make run TEST=uart_basic_test
+
+# Run full regression with coverage
+make regress COV=1
+2. Synthesis & Netlist Generation (Upcoming)cd ../synth
+make synth
+3. Gate-Level Simulation (Upcoming)cd ../sim
+make gls TEST=uart_basic_test
+Results & ArtifactsMetricTargetAchievedFunctional Coverage100%[e.g., 98.5%]Code Coverage>95%[e.g., 97.2%]Synthesis Timing (WNS)$\ge 0\text{ ns}$Pending(Optional: Add screenshots of your testbench block diagram, simulation waveforms, or coverage summary here)![UART Waveform](docs/waveform.png)
+LicenseThis project is licensed under the MIT License — see the LICENSE file for details.
