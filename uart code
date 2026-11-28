@@ -1,0 +1,208 @@
+
+module uart_rx #(
+    parameter CLK_FREQ  = 50000000,
+    parameter BAUD_RATE = 9600
+)(
+    input  wire       clk,
+    input  wire       rst_n,
+    input  wire       rx,
+
+    output reg  [7:0] data_out,
+    output reg        data_valid,
+    output reg        frame_error
+);
+
+//================================================
+// 1. UART TIMING PARAMETERS
+//================================================
+
+localparam CLKS_PER_BIT = CLK_FREQ / BAUD_RATE;
+localparam HALF_BIT     = CLKS_PER_BIT / 2;
+
+//================================================
+// 2. FSM STATE DEFINITIONS
+//================================================
+
+localparam IDLE  = 2'b00;
+localparam START = 2'b01;
+localparam DATA  = 2'b10;
+localparam STOP  = 2'b11;
+
+reg [1:0] state;
+
+//================================================
+// 3. INTERNAL REGISTERS
+//================================================
+
+reg [15:0] baud_count;
+reg [2:0]  bit_count;
+reg [7:0]  shift_reg;
+
+// Synchronizer for asynchronous UART input
+reg rx_sync_1;
+reg rx_sync_2;
+
+//================================================
+// 4. UART INPUT SYNCHRONIZER
+//================================================
+
+always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+        rx_sync_1 <= 1'b1;
+        rx_sync_2 <= 1'b1;
+    end
+    else begin
+        rx_sync_1 <= rx;
+        rx_sync_2 <= rx_sync_1;
+    end
+end
+
+//================================================
+// 5. UART RECEIVER FSM
+//================================================
+
+always @(posedge clk or negedge rst_n) begin
+
+    if (!rst_n) begin
+
+        state       <= IDLE;
+        baud_count  <= 0;
+        bit_count   <= 0;
+        shift_reg   <= 0;
+
+        data_out    <= 0;
+        data_valid  <= 0;
+        frame_error <= 0;
+
+    end
+
+    else begin
+
+        // Default: output pulses stay LOW
+        data_valid  <= 1'b0;
+        frame_error <= 1'b0;
+
+        case (state)
+
+            //------------------------------------
+            // IDLE STATE
+            //------------------------------------
+
+            IDLE: begin
+
+                baud_count <= 0;
+                bit_count  <= 0;
+
+                if (rx_sync_2 == 1'b0) begin
+                    state      <= START;
+                    baud_count <= 0;
+                end
+
+            end
+
+            //------------------------------------
+            // START BIT VALIDATION
+            //------------------------------------
+
+            START: begin
+
+                if (baud_count == HALF_BIT - 1) begin
+
+                    baud_count <= 0;
+
+                    if (rx_sync_2 == 1'b0) begin
+                        state     <= DATA;
+                        bit_count <= 0;
+                    end
+                    else begin
+                        state <= IDLE;
+                    end
+
+                end
+
+                else begin
+                    baud_count <= baud_count + 1'b1;
+                end
+
+            end
+
+            //------------------------------------
+            // DATA BIT RECEPTION
+            //------------------------------------
+
+            DATA: begin
+
+                if (baud_count == CLKS_PER_BIT - 1) begin
+
+                    baud_count <= 0;
+
+                    // UART sends LSB first.
+                    // Shift new bit into the MSB.
+                    shift_reg <= {rx_sync_2, shift_reg[7:1]};
+
+                    if (bit_count == 3'd7) begin
+                        state <= STOP;
+                    end
+
+                    else begin
+                        bit_count <= bit_count + 1'b1;
+                    end
+
+                end
+
+                else begin
+                    baud_count <= baud_count + 1'b1;
+                end
+
+            end
+
+            //------------------------------------
+            // STOP BIT VALIDATION
+            //------------------------------------
+
+            STOP: begin
+
+                if (baud_count == CLKS_PER_BIT - 1) begin
+
+                    baud_count <= 0;
+
+                    if (rx_sync_2 == 1'b1) begin
+
+                        data_out   <= shift_reg;
+                        data_valid <= 1'b1;
+
+                    end
+
+                    else begin
+
+                        frame_error <= 1'b1;
+
+                    end
+
+                    state <= IDLE;
+
+                end
+
+                else begin
+                    baud_count <= baud_count + 1'b1;
+                end
+
+            end
+
+            //------------------------------------
+            // DEFAULT STATE
+            //------------------------------------
+
+            default: begin
+                state      <= IDLE;
+                baud_count <= 0;
+                bit_count  <= 0;
+            end
+
+        endcase
+
+    end
+
+end
+
+endmodule
